@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Wallet\Events\HoldCreated;
 use Wallet\Exceptions\InsufficientBalanceException;
 use Wallet\Exceptions\InvalidAmountException;
+use Wallet\Exceptions\WalletNotFoundException;
 use Wallet\Models\PendingTransaction;
 use Wallet\Models\Wallet;
 use Wallet\Models\WalletTransaction;
@@ -47,19 +48,33 @@ class HoldOperation
 
     /**
      * Set when the hold expires.
+     *
+     * @throws \InvalidArgumentException
      */
     public function expiresAt(Carbon|DateTimeInterface $expiresAt): static
     {
-        $this->expiresAt = Carbon::instance($expiresAt);
+        $carbon = $expiresAt instanceof Carbon
+            ? $expiresAt
+            : Carbon::parse($expiresAt->format('Y-m-d H:i:s'), $expiresAt->getTimezone());
+
+        if ($carbon->isPast()) {
+            throw new \InvalidArgumentException('Expiry date cannot be in the past');
+        }
+        $this->expiresAt = $carbon;
 
         return $this;
     }
 
     /**
      * Set hold to expire in given hours.
+     *
+     * @throws \InvalidArgumentException
      */
     public function expiresInHours(int $hours): static
     {
+        if ($hours <= 0) {
+            throw new \InvalidArgumentException('Hours must be a positive integer');
+        }
         $this->expiresAt = now()->addHours($hours);
 
         return $this;
@@ -67,9 +82,14 @@ class HoldOperation
 
     /**
      * Set hold to expire in given minutes.
+     *
+     * @throws \InvalidArgumentException
      */
     public function expiresInMinutes(int $minutes): static
     {
+        if ($minutes <= 0) {
+            throw new \InvalidArgumentException('Minutes must be a positive integer');
+        }
         $this->expiresAt = now()->addMinutes($minutes);
 
         return $this;
@@ -77,16 +97,24 @@ class HoldOperation
 
     /**
      * Execute the hold operation.
+     *
+     * @throws WalletNotFoundException
      */
     public function execute(): PendingTransaction
     {
         return DeadlockRetryHandler::execute(function () {
             return DB::transaction(function () {
                 // Lock wallet for update
-                /** @var Wallet $wallet */
+                /** @var Wallet|null $wallet */
                 $wallet = Wallet::lockForUpdate()
                     ->where('id', $this->wallet->id)
                     ->first();
+
+                if ($wallet === null) {
+                    throw new WalletNotFoundException(
+                        "Wallet ID {$this->wallet->id} not found or deleted"
+                    );
+                }
 
                 // Check available balance
                 $availableBalance = $wallet->balance - $wallet->held_amount;

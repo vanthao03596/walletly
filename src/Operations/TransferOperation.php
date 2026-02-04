@@ -13,6 +13,7 @@ use Wallet\Exceptions\InsufficientBalanceException;
 use Wallet\Exceptions\InvalidAmountException;
 use Wallet\Exceptions\SameWalletException;
 use Wallet\Exceptions\TransferException;
+use Wallet\Exceptions\WalletNotFoundException;
 use Wallet\Models\Wallet;
 use Wallet\Models\WalletTransaction;
 use Wallet\Operations\Concerns\HasDescription;
@@ -104,6 +105,20 @@ class TransferOperation
                     ->get()
                     ->keyBy('id');
 
+                // Validate all required wallets exist after locking
+                $requiredIds = [$this->sourceWallet->id, $this->targetWallet->id];
+                if ($this->feeWallet !== null && $this->fee > 0) {
+                    $requiredIds[] = $this->feeWallet->id;
+                }
+
+                foreach ($requiredIds as $requiredId) {
+                    if (! isset($wallets[$requiredId])) {
+                        throw new WalletNotFoundException(
+                            "Wallet ID {$requiredId} not found or deleted during transfer"
+                        );
+                    }
+                }
+
                 /** @var Wallet $source */
                 $source = $wallets[$this->sourceWallet->id];
                 /** @var Wallet $target */
@@ -112,6 +127,14 @@ class TransferOperation
                 $feeCollector = ($this->feeWallet && $this->fee > 0)
                     ? $wallets[$this->feeWallet->id]
                     : null;
+
+                // Check for integer overflow on amount + fee
+                if ($this->fee > 0 && $this->amount > PHP_INT_MAX - $this->fee) {
+                    throw new InvalidAmountException(
+                        'Transfer amount plus fee would cause overflow',
+                        $this->amount
+                    );
+                }
 
                 // Validate balance
                 $totalDeduction = $this->amount + $this->fee;
@@ -246,6 +269,22 @@ class TransferOperation
                 $this->sourceWallet->decimal_places,
                 $this->targetWallet->decimal_places
             );
+        }
+
+        // Validate fee wallet if present
+        if ($this->feeWallet !== null) {
+            if ($this->feeWallet->id === $this->sourceWallet->id) {
+                throw new TransferException('Fee wallet cannot be the same as source wallet');
+            }
+            if ($this->feeWallet->id === $this->targetWallet->id) {
+                throw new TransferException('Fee wallet cannot be the same as target wallet');
+            }
+            if ($this->feeWallet->currency !== $this->sourceWallet->currency) {
+                throw new CurrencyMismatchException(
+                    $this->sourceWallet->currency,
+                    $this->feeWallet->currency
+                );
+            }
         }
     }
 }

@@ -61,10 +61,16 @@ class WithdrawOperation
         return DeadlockRetryHandler::execute(function () {
             return DB::transaction(function () {
                 // Lock wallet for update
-                /** @var Wallet $wallet */
+                /** @var Wallet|null $wallet */
                 $wallet = Wallet::lockForUpdate()
                     ->where('id', $this->wallet->id)
                     ->first();
+
+                if ($wallet === null) {
+                    throw new \Wallet\Exceptions\WalletNotFoundException(
+                        "Wallet ID {$this->wallet->id} not found or deleted"
+                    );
+                }
 
                 // Check available balance (respects holds unless ignored)
                 $availableBalance = $this->ignoreHolds

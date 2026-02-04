@@ -156,6 +156,10 @@ class Wallet extends Model
      */
     public function canWithdraw(int $amount, bool $ignoreHolds = false): bool
     {
+        if ($amount <= 0) {
+            return false;
+        }
+
         $available = $ignoreHolds ? $this->balance : $this->getAvailableBalance();
 
         return $available >= $amount;

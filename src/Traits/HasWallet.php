@@ -59,14 +59,24 @@ trait HasWallet
      */
     public function getOrCreateWallet(string $name = 'default', array $options = []): Wallet
     {
-        /** @var Wallet|null $wallet */
-        $wallet = $this->wallets()->where('name', $name)->first();
+        /** @var Wallet $wallet */
+        $wallet = $this->wallets()->firstOrCreate(
+            ['name' => $name],
+            [
+                'currency' => $options['currency'] ?? config('wallet.default.currency', 'USD'),
+                'decimal_places' => $options['decimal_places'] ?? config('wallet.default.decimal_places', 2),
+                'balance' => $options['balance'] ?? 0,
+                'held_amount' => 0,
+                'meta' => $options['meta'] ?? null,
+            ]
+        );
 
-        if ($wallet) {
-            return $wallet;
+        // Fire event only if wallet was just created
+        if ($wallet->wasRecentlyCreated) {
+            event(new WalletCreated($wallet, $options['performed_by'] ?? null));
         }
 
-        return $this->createWallet($name, $options);
+        return $wallet;
     }
 
     /**

@@ -46,6 +46,13 @@ class CleanupExpiredHoldsCommand extends Command
         $isDryRun = $this->option('dry-run');
         $limit = (int) $this->option('limit');
 
+        // Validate limit
+        if ($limit < 1) {
+            $this->error('Limit must be at least 1');
+
+            return self::FAILURE;
+        }
+
         $this->info($isDryRun ? 'Running in dry-run mode...' : 'Cleaning up expired holds...');
 
         // Get expired holds (bypass global scope to get all pending holds)
@@ -99,10 +106,32 @@ class CleanupExpiredHoldsCommand extends Command
     protected function cancelExpiredHold(WalletTransaction $hold): void
     {
         DB::transaction(function () use ($hold) {
-            /** @var Wallet $wallet */
+            /** @var Wallet|null $wallet */
             $wallet = Wallet::lockForUpdate()
                 ->where('id', $hold->wallet_id)
                 ->first();
+
+            // Check if wallet exists
+            if ($wallet === null) {
+                throw new \RuntimeException("Wallet #{$hold->wallet_id} not found or deleted");
+            }
+
+            // Re-check hold status after acquiring wallet lock (race condition protection)
+            $currentHold = WalletTransaction::lockForUpdate()
+                ->where('id', $hold->id)
+                ->first();
+
+            if ($currentHold === null || $currentHold->status !== WalletTransaction::STATUS_PENDING) {
+                // Hold already processed by another process, skip silently
+                return;
+            }
+
+            // Validate held_amount before decrementing
+            if ($wallet->held_amount < $hold->amount) {
+                throw new \RuntimeException(
+                    "Wallet #{$wallet->id} held_amount ({$wallet->held_amount}) is less than hold amount ({$hold->amount})"
+                );
+            }
 
             // Release held amount
             $wallet->decrement('held_amount', $hold->amount);

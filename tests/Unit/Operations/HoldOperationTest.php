@@ -96,7 +96,8 @@ class HoldOperationTest extends TestCase
 
     public function test_expires_at_accepts_datetime_interface(): void
     {
-        $datetime = new \DateTime('+2 hours');
+        // Create DateTime relative to mocked Carbon time
+        $datetime = new \DateTime('2026-02-05 14:00:00');
         $operation = (new HoldOperation($this->wallet, 1000))
             ->expiresAt($datetime);
 
@@ -105,11 +106,33 @@ class HoldOperationTest extends TestCase
 
     public function test_expires_at_accepts_datetime_immutable(): void
     {
-        $datetime = new \DateTimeImmutable('+3 hours');
+        // Create DateTimeImmutable relative to mocked Carbon time
+        $datetime = new \DateTimeImmutable('2026-02-05 15:00:00');
         $operation = (new HoldOperation($this->wallet, 1000))
             ->expiresAt($datetime);
 
         $this->assertInstanceOf(HoldOperation::class, $operation);
+    }
+
+    public function test_expires_at_throws_for_past_date(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Expiry date cannot be in the past');
+
+        $pastDate = Carbon::now()->subHours(1);
+        (new HoldOperation($this->wallet, 1000))
+            ->expiresAt($pastDate);
+    }
+
+    public function test_expires_at_throws_for_past_datetime(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Expiry date cannot be in the past');
+
+        // Create DateTime in the past relative to mocked time
+        $pastDate = new \DateTime('2026-02-05 11:00:00');
+        (new HoldOperation($this->wallet, 1000))
+            ->expiresAt($pastDate);
     }
 
     // =========================================================================
@@ -140,6 +163,24 @@ class HoldOperationTest extends TestCase
         $this->assertInstanceOf(HoldOperation::class, $operation);
     }
 
+    public function test_expires_in_hours_throws_for_zero(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Hours must be a positive integer');
+
+        (new HoldOperation($this->wallet, 1000))
+            ->expiresInHours(0);
+    }
+
+    public function test_expires_in_hours_throws_for_negative(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Hours must be a positive integer');
+
+        (new HoldOperation($this->wallet, 1000))
+            ->expiresInHours(-5);
+    }
+
     // =========================================================================
     // Expiry - expiresInMinutes()
     // =========================================================================
@@ -166,6 +207,24 @@ class HoldOperationTest extends TestCase
             ->expiresInMinutes(1);
 
         $this->assertInstanceOf(HoldOperation::class, $operation);
+    }
+
+    public function test_expires_in_minutes_throws_for_zero(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Minutes must be a positive integer');
+
+        (new HoldOperation($this->wallet, 1000))
+            ->expiresInMinutes(0);
+    }
+
+    public function test_expires_in_minutes_throws_for_negative(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Minutes must be a positive integer');
+
+        (new HoldOperation($this->wallet, 1000))
+            ->expiresInMinutes(-30);
     }
 
     // =========================================================================

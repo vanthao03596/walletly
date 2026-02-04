@@ -48,12 +48,27 @@ class DepositOperation
         return DeadlockRetryHandler::execute(function () {
             return DB::transaction(function () {
                 // Lock wallet for update
-                /** @var Wallet $wallet */
+                /** @var Wallet|null $wallet */
                 $wallet = Wallet::lockForUpdate()
                     ->where('id', $this->wallet->id)
                     ->first();
 
+                if ($wallet === null) {
+                    throw new \Wallet\Exceptions\WalletNotFoundException(
+                        "Wallet ID {$this->wallet->id} not found or deleted"
+                    );
+                }
+
                 $balanceBefore = $wallet->balance;
+
+                // Check for integer overflow
+                if ($this->amount > PHP_INT_MAX - $balanceBefore) {
+                    throw new InvalidAmountException(
+                        'Deposit would cause balance overflow',
+                        $this->amount
+                    );
+                }
+
                 $balanceAfter = $balanceBefore + $this->amount;
 
                 // Atomic update

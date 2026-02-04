@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Wallet\Events\HoldCancelled;
 use Wallet\Events\HoldConfirmed;
 use Wallet\Exceptions\HoldAlreadyProcessedException;
+use Wallet\Exceptions\HoldException;
 use Wallet\Exceptions\HoldExpiredException;
 use Wallet\Support\DeadlockRetryHandler;
 
@@ -61,6 +62,14 @@ class PendingTransaction extends WalletTransaction
                     throw new HoldExpiredException(
                         holdId: $this->id,
                         expiredAt: $currentHold->expires_at
+                    );
+                }
+
+                // Validate held amount before decrement
+                if ($wallet->held_amount < $currentHold->amount) {
+                    throw new HoldException(
+                        "Wallet held amount ({$wallet->held_amount}) is less than hold amount ({$currentHold->amount})",
+                        $this->id
                     );
                 }
 
@@ -126,6 +135,14 @@ class PendingTransaction extends WalletTransaction
                     throw new HoldAlreadyProcessedException(
                         holdId: $this->id,
                         currentStatus: $currentHold?->status ?? 'unknown'
+                    );
+                }
+
+                // Validate held amount before decrement
+                if ($wallet->held_amount < $currentHold->amount) {
+                    throw new HoldException(
+                        "Wallet held amount ({$wallet->held_amount}) is less than hold amount ({$currentHold->amount})",
+                        $this->id
                     );
                 }
 
