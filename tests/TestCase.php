@@ -73,5 +73,23 @@ abstract class TestCase extends OrchestraTestCase
     protected function defineDatabaseMigrations(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
+        // Create users table for testing
+        $this->app['db']->connection()->getSchemaBuilder()->create('users', function ($table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+        });
+    }
+
+    /**
+     * Create a test user.
+     */
+    protected function createUser(array $attributes = []): \Wallet\Tests\Fixtures\User
+    {
+        return \Wallet\Tests\Fixtures\User::create(array_merge([
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+        ], $attributes));
     }
 }
