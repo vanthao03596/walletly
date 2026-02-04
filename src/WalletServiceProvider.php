@@ -69,7 +69,7 @@ class WalletServiceProvider extends ServiceProvider
     {
         if ($this->app->runningInConsole()) {
             $this->commands([
-                // CleanupExpiredHoldsCommand will be registered in Phase 4
+                Console\CleanupExpiredHoldsCommand::class,
             ]);
         }
     }
