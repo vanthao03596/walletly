@@ -164,11 +164,24 @@ class TransferOperationTest extends TestCase
 
     /**
      * @group meta
-     * Note: Transfer with fee uses meta internally for fee transaction.
      */
     public function test_transfer_with_fee_deducts_extra_from_source(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $sender = $this->createUser(['email' => 'sender@test.com']);
+        $receiver = $this->createUser(['email' => 'receiver@test.com']);
+        $feeHolder = $this->createUser(['email' => 'fee@test.com']);
+        $senderWallet = $sender->createWallet('default', ['balance' => 10000]);
+        $receiverWallet = $receiver->createWallet('default', ['balance' => 0]);
+        $feeWallet = $feeHolder->createWallet('default', ['balance' => 0]);
+
+        // Transfer 3000 with 100 fee
+        $senderWallet->transfer(3000)
+            ->to($receiverWallet)
+            ->withFee(100, $feeWallet)
+            ->execute();
+
+        // Source should have 10000 - 3000 - 100 = 6900
+        $this->assertEquals(6900, $senderWallet->fresh()->getBalance());
     }
 
     /**
@@ -176,7 +189,19 @@ class TransferOperationTest extends TestCase
      */
     public function test_transfer_with_fee_credits_fee_wallet(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $sender = $this->createUser(['email' => 'sender@test.com']);
+        $receiver = $this->createUser(['email' => 'receiver@test.com']);
+        $feeHolder = $this->createUser(['email' => 'fee@test.com']);
+        $senderWallet = $sender->createWallet('default', ['balance' => 10000]);
+        $receiverWallet = $receiver->createWallet('default', ['balance' => 0]);
+        $feeWallet = $feeHolder->createWallet('default', ['balance' => 0]);
+
+        $senderWallet->transfer(3000)
+            ->to($receiverWallet)
+            ->withFee(100, $feeWallet)
+            ->execute();
+
+        $this->assertEquals(100, $feeWallet->fresh()->getBalance());
     }
 
     /**
@@ -184,7 +209,21 @@ class TransferOperationTest extends TestCase
      */
     public function test_transfer_with_fee_creates_fee_transaction(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $sender = $this->createUser(['email' => 'sender@test.com']);
+        $receiver = $this->createUser(['email' => 'receiver@test.com']);
+        $feeHolder = $this->createUser(['email' => 'fee@test.com']);
+        $senderWallet = $sender->createWallet('default', ['balance' => 10000]);
+        $receiverWallet = $receiver->createWallet('default', ['balance' => 0]);
+        $feeWallet = $feeHolder->createWallet('default', ['balance' => 0]);
+
+        $result = $senderWallet->transfer(3000)
+            ->to($receiverWallet)
+            ->withFee(100, $feeWallet)
+            ->execute();
+
+        $this->assertNotNull($result->feeTransaction);
+        $this->assertEquals(100, $result->feeTransaction->amount);
+        $this->assertEquals($feeWallet->id, $result->feeTransaction->wallet_id);
     }
 
     /**
@@ -192,7 +231,20 @@ class TransferOperationTest extends TestCase
      */
     public function test_transfer_result_contains_fee_transaction(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $sender = $this->createUser(['email' => 'sender@test.com']);
+        $receiver = $this->createUser(['email' => 'receiver@test.com']);
+        $feeHolder = $this->createUser(['email' => 'fee@test.com']);
+        $senderWallet = $sender->createWallet('default', ['balance' => 10000]);
+        $receiverWallet = $receiver->createWallet('default', ['balance' => 0]);
+        $feeWallet = $feeHolder->createWallet('default', ['balance' => 0]);
+
+        $result = $senderWallet->transfer(3000)
+            ->to($receiverWallet)
+            ->withFee(100, $feeWallet)
+            ->execute();
+
+        $this->assertNotNull($result->feeTransaction);
+        $this->assertEquals(WalletTransaction::TYPE_DEPOSIT, $result->feeTransaction->type);
     }
 
     // =========================================================================
@@ -220,7 +272,18 @@ class TransferOperationTest extends TestCase
      */
     public function test_transfer_with_meta(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $sender = $this->createUser(['email' => 'sender@test.com']);
+        $receiver = $this->createUser(['email' => 'receiver@test.com']);
+        $senderWallet = $sender->createWallet('default', ['balance' => 10000]);
+        $receiverWallet = $receiver->createWallet('default', ['balance' => 0]);
+
+        $result = $senderWallet->transfer(3000)
+            ->to($receiverWallet)
+            ->withMeta(['order_id' => 123, 'reason' => 'payment'])
+            ->execute();
+
+        $this->assertEquals(['order_id' => 123, 'reason' => 'payment'], $result->outTransaction->meta);
+        $this->assertEquals(['order_id' => 123, 'reason' => 'payment'], $result->inTransaction->meta);
     }
 
     public function test_transfer_with_reference(): void

@@ -140,6 +140,7 @@ class CleanupExpiredHoldsCommand extends Command
             $hold->update(['status' => WalletTransaction::STATUS_CANCELLED]);
 
             // Create cancel transaction
+            $meta = $hold->expires_at ? ['expired_at' => $hold->expires_at->toIso8601String()] : null;
             WalletTransaction::create([
                 'wallet_id' => $wallet->id,
                 'type' => WalletTransaction::TYPE_CANCEL,
@@ -149,7 +150,7 @@ class CleanupExpiredHoldsCommand extends Command
                 'balance_after' => $wallet->balance,
                 'related_transaction_id' => $hold->id,
                 'description' => 'Hold expired and auto-cancelled',
-                'meta' => ['expired_at' => $hold->expires_at?->toIso8601String()],
+                'meta' => $meta,
             ]);
 
             // Cast to PendingTransaction for event

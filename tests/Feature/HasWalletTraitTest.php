@@ -59,7 +59,13 @@ class HasWalletTraitTest extends TestCase
      */
     public function test_create_wallet_with_meta(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $user = $this->createUser();
+
+        $wallet = $user->createWallet('premium', [
+            'meta' => ['subscription' => 'gold', 'features' => ['priority', 'support']],
+        ]);
+
+        $this->assertEquals(['subscription' => 'gold', 'features' => ['priority', 'support']], $wallet->meta);
     }
 
     // =========================================================================

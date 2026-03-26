@@ -9,12 +9,6 @@ use Wallet\Events\HoldExpired;
 use Wallet\Models\WalletTransaction;
 use Wallet\Tests\TestCase;
 
-/**
- * NOTE: Many tests in this file are skipped due to SQLite's json column limitation.
- * The CleanupExpiredHoldsCommand creates cancel transactions with meta array which
- * causes "Array to string conversion" errors in SQLite. These tests should pass
- * with MySQL/PostgreSQL.
- */
 class CleanupExpiredHoldsCommandTest extends TestCase
 {
     protected function tearDown(): void
@@ -29,22 +23,89 @@ class CleanupExpiredHoldsCommandTest extends TestCase
 
     public function test_command_cancels_expired_holds(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $hold = $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        // Move past expiry
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->assertSuccessful();
+
+        // Hold should be cancelled
+        $updatedHold = WalletTransaction::withoutGlobalScopes()->find($hold->id);
+        $this->assertEquals(WalletTransaction::STATUS_CANCELLED, $updatedHold->status);
     }
 
     public function test_command_releases_held_amount(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        $this->assertEquals(3000, $wallet->fresh()->getHeldAmount());
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->assertSuccessful();
+
+        $this->assertEquals(0, $wallet->fresh()->getHeldAmount());
     }
 
     public function test_command_creates_cancel_transaction(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $hold = $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->assertSuccessful();
+
+        // Verify cancel transaction was created
+        $cancelTx = WalletTransaction::where('type', WalletTransaction::TYPE_CANCEL)
+            ->where('related_transaction_id', $hold->id)
+            ->first();
+
+        $this->assertNotNull($cancelTx);
+        $this->assertEquals(WalletTransaction::STATUS_COMPLETED, $cancelTx->status);
+        $this->assertEquals(3000, $cancelTx->amount);
     }
 
     public function test_command_updates_hold_status(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $hold = $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        $this->assertEquals(WalletTransaction::STATUS_PENDING, $hold->status);
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->assertSuccessful();
+
+        $updatedHold = WalletTransaction::withoutGlobalScopes()->find($hold->id);
+        $this->assertEquals(WalletTransaction::STATUS_CANCELLED, $updatedHold->status);
     }
 
     // =========================================================================
@@ -53,7 +114,18 @@ class CleanupExpiredHoldsCommandTest extends TestCase
 
     public function test_command_reports_processed_count(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $wallet->hold(1000)->expiresInMinutes(30)->execute();
+        $wallet->hold(2000)->expiresInMinutes(30)->execute();
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->expectsOutputToContain('Processed: 2')
+            ->assertSuccessful();
     }
 
     public function test_command_reports_no_expired_holds(): void
@@ -119,7 +191,30 @@ class CleanupExpiredHoldsCommandTest extends TestCase
 
     public function test_command_respects_limit_option(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+
+        // Create 5 expired holds
+        for ($i = 0; $i < 5; $i++) {
+            $wallet->hold(1000)->expiresInMinutes(30)->execute();
+        }
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        // Run with limit of 2
+        $this->artisan('wallet:cleanup-holds', ['--limit' => 2])
+            ->expectsOutputToContain('Processed: 2')
+            ->assertSuccessful();
+
+        // 3 holds should still be pending
+        $remaining = WalletTransaction::query()
+            ->where('type', WalletTransaction::TYPE_HOLD)
+            ->where('status', WalletTransaction::STATUS_PENDING)
+            ->count();
+
+        $this->assertEquals(3, $remaining);
     }
 
     // =========================================================================
@@ -163,7 +258,22 @@ class CleanupExpiredHoldsCommandTest extends TestCase
 
     public function test_command_dispatches_hold_expired_event(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        \Illuminate\Support\Facades\Event::fake([HoldExpired::class]);
+
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->assertSuccessful();
+
+        \Illuminate\Support\Facades\Event::assertDispatched(HoldExpired::class);
     }
 
     public function test_hold_expired_event_contains_wallet(): void
@@ -233,7 +343,24 @@ class CleanupExpiredHoldsCommandTest extends TestCase
 
     public function test_command_processes_multiple_wallets(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - command creates meta array in cancel transaction');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user1 = $this->createUser(['email' => 'user1@test.com']);
+        $user2 = $this->createUser(['email' => 'user2@test.com']);
+        $wallet1 = $user1->createWallet('default', ['balance' => 10000]);
+        $wallet2 = $user2->createWallet('default', ['balance' => 10000]);
+
+        $wallet1->hold(2000)->expiresInMinutes(30)->execute();
+        $wallet2->hold(3000)->expiresInMinutes(30)->execute();
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->artisan('wallet:cleanup-holds')
+            ->expectsOutputToContain('Processed: 2')
+            ->assertSuccessful();
+
+        $this->assertEquals(0, $wallet1->fresh()->getHeldAmount());
+        $this->assertEquals(0, $wallet2->fresh()->getHeldAmount());
     }
 
     // =========================================================================
@@ -319,6 +446,27 @@ class CleanupExpiredHoldsCommandTest extends TestCase
 
     public function test_command_query_ignores_non_pending_holds(): void
     {
-        $this->markTestSkipped('SQLite datetime casting limitation - expires_at returns string instead of Carbon in lockForUpdate context');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $hold = $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        // Confirm the hold (status becomes completed)
+        $hold->confirm();
+
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        // Query should not find the confirmed hold
+        $expiredHolds = WalletTransaction::query()
+            ->where('type', WalletTransaction::TYPE_HOLD)
+            ->where('status', WalletTransaction::STATUS_PENDING)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<', now())
+            ->get();
+
+        $this->assertEquals(0, $expiredHolds->count());
     }
 }

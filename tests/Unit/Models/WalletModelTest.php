@@ -127,22 +127,10 @@ class WalletModelTest extends TestCase
     // Attribute Casting Configuration
     // =========================================================================
 
-    /**
-     * Get casts from protected method via reflection.
-     */
-    private function getModelCasts(Wallet $wallet): array
-    {
-        $reflection = new \ReflectionClass($wallet);
-        $method = $reflection->getMethod('casts');
-        $method->setAccessible(true);
-
-        return $method->invoke($wallet);
-    }
-
     public function test_casts_include_balance_as_integer(): void
     {
         $wallet = new Wallet;
-        $casts = $this->getModelCasts($wallet);
+        $casts = $wallet->getCasts();
 
         $this->assertArrayHasKey('balance', $casts);
         $this->assertSame('integer', $casts['balance']);
@@ -151,7 +139,7 @@ class WalletModelTest extends TestCase
     public function test_casts_include_held_amount_as_integer(): void
     {
         $wallet = new Wallet;
-        $casts = $this->getModelCasts($wallet);
+        $casts = $wallet->getCasts();
 
         $this->assertArrayHasKey('held_amount', $casts);
         $this->assertSame('integer', $casts['held_amount']);
@@ -160,7 +148,7 @@ class WalletModelTest extends TestCase
     public function test_casts_include_decimal_places_as_integer(): void
     {
         $wallet = new Wallet;
-        $casts = $this->getModelCasts($wallet);
+        $casts = $wallet->getCasts();
 
         $this->assertArrayHasKey('decimal_places', $casts);
         $this->assertSame('integer', $casts['decimal_places']);
@@ -169,7 +157,7 @@ class WalletModelTest extends TestCase
     public function test_casts_include_meta_as_array(): void
     {
         $wallet = new Wallet;
-        $casts = $this->getModelCasts($wallet);
+        $casts = $wallet->getCasts();
 
         $this->assertArrayHasKey('meta', $casts);
         $this->assertSame('array', $casts['meta']);

@@ -6,7 +6,6 @@ namespace Wallet\Tests\Feature;
 
 use Wallet\Models\Wallet;
 use Wallet\Models\WalletTransaction;
-use Wallet\Tests\Fixtures\User;
 use Wallet\Tests\TestCase;
 
 class DepositOperationTest extends TestCase
@@ -98,12 +97,17 @@ class DepositOperationTest extends TestCase
 
     /**
      * @group meta
-     * Note: Meta tests may fail on SQLite due to json column handling.
-     * Run with MySQL/PostgreSQL for full meta support testing.
      */
     public function test_deposit_with_meta(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 0]);
+
+        $transaction = $wallet->deposit(5000)
+            ->withMeta(['source' => 'api', 'gateway' => 'stripe'])
+            ->execute();
+
+        $this->assertEquals(['source' => 'api', 'gateway' => 'stripe'], $transaction->meta);
     }
 
     public function test_deposit_with_reference_model(): void

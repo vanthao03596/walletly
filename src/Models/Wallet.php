@@ -51,19 +51,16 @@ class Wallet extends Model
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * The attributes that should be cast.
      *
-     * @return array<string, string>
+     * @var array<string, string>
      */
-    protected function casts(): array
-    {
-        return [
-            'balance' => 'integer',
-            'held_amount' => 'integer',
-            'decimal_places' => 'integer',
-            'meta' => 'array',
-        ];
-    }
+    protected $casts = [
+        'balance' => 'integer',
+        'held_amount' => 'integer',
+        'decimal_places' => 'integer',
+        'meta' => 'array',
+    ];
 
     /**
      * Get the table name from config.

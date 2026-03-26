@@ -190,11 +190,25 @@ class PendingTransactionTest extends TestCase
 
     /**
      * @group datetime
-     * Note: SQLite has datetime casting issues in lockForUpdate context.
      */
     public function test_confirm_throws_when_expired(): void
     {
-        $this->markTestSkipped('SQLite datetime casting limitation - test with MySQL/PostgreSQL');
+        Carbon::setTestNow('2026-02-05 10:00:00');
+
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+        $hold = $wallet->hold(3000)
+            ->expiresInMinutes(30)
+            ->execute();
+
+        // Move time past expiry
+        Carbon::setTestNow('2026-02-05 11:00:00');
+
+        $this->expectException(HoldExpiredException::class);
+
+        // Re-fetch to simulate fresh access
+        $expiredHold = PendingTransaction::find($hold->id);
+        $expiredHold->confirm();
     }
 
     // =========================================================================

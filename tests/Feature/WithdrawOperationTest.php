@@ -131,7 +131,14 @@ class WithdrawOperationTest extends TestCase
      */
     public function test_withdraw_with_meta(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $user = $this->createUser();
+        $wallet = $user->createWallet('default', ['balance' => 10000]);
+
+        $transaction = $wallet->withdraw(3000)
+            ->withMeta(['reason' => 'payout', 'method' => 'bank'])
+            ->execute();
+
+        $this->assertEquals(['reason' => 'payout', 'method' => 'bank'], $transaction->meta);
     }
 
     public function test_withdraw_with_reference_model(): void

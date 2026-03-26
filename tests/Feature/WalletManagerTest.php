@@ -8,7 +8,6 @@ use Wallet\Exceptions\WalletNotFoundException;
 use Wallet\Models\Wallet;
 use Wallet\Operations\BatchOperationBuilder;
 use Wallet\Tests\TestCase;
-use Wallet\Wallet as WalletFacade;
 
 class WalletManagerTest extends TestCase
 {
@@ -119,7 +118,15 @@ class WalletManagerTest extends TestCase
      */
     public function test_create_wallet_with_meta(): void
     {
-        $this->markTestSkipped('SQLite json column limitation - test with MySQL/PostgreSQL');
+        $user = $this->createUser();
+
+        $manager = new \Wallet\WalletManager([]);
+
+        $wallet = $manager->createWallet($user, 'premium', [
+            'meta' => ['tier' => 'gold', 'limit' => 100000],
+        ]);
+
+        $this->assertEquals(['tier' => 'gold', 'limit' => 100000], $wallet->meta);
     }
 
     // =========================================================================

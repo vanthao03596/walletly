@@ -80,20 +80,17 @@ class WalletTransaction extends Model
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * The attributes that should be cast.
      *
-     * @return array<string, string>
+     * @var array<string, string>
      */
-    protected function casts(): array
-    {
-        return [
-            'amount' => 'integer',
-            'balance_before' => 'integer',
-            'balance_after' => 'integer',
-            'meta' => 'array',
-            'expires_at' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'amount' => 'integer',
+        'balance_before' => 'integer',
+        'balance_after' => 'integer',
+        'meta' => 'array',
+        'expires_at' => 'datetime',
+    ];
 
     /**
      * Get the table name from config.

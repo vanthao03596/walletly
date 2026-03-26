@@ -598,12 +598,10 @@ class BatchOperationTest extends TestCase
 
     public function test_batch_chain_transfers(): void
     {
-        $users = collect(['a', 'b', 'c', 'd'])->map(fn ($n) =>
-            $this->createUser(['email' => "{$n}@test.com"])
+        $users = collect(['a', 'b', 'c', 'd'])->map(fn ($n) => $this->createUser(['email' => "{$n}@test.com"])
         );
 
-        $wallets = $users->map(fn ($u, $i) =>
-            $u->createWallet('default', ['balance' => $i === 0 ? 10000 : 0])
+        $wallets = $users->map(fn ($u, $i) => $u->createWallet('default', ['balance' => $i === 0 ? 10000 : 0])
         );
 
         // Chain: A -> B -> C -> D
@@ -621,9 +619,8 @@ class BatchOperationTest extends TestCase
 
     public function test_batch_with_many_wallets(): void
     {
-        $wallets = collect(range(1, 10))->map(fn ($i) =>
-            $this->createUser(['email' => "u{$i}@test.com"])
-                ->createWallet('default', ['balance' => 10000])
+        $wallets = collect(range(1, 10))->map(fn ($i) => $this->createUser(['email' => "u{$i}@test.com"])
+            ->createWallet('default', ['balance' => 10000])
         );
 
         $batch = Wallet::batch();

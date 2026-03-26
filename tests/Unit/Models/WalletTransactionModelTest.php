@@ -92,22 +92,10 @@ class WalletTransactionModelTest extends TestCase
     // Attribute Casting Configuration
     // =========================================================================
 
-    /**
-     * Get casts from protected method via reflection.
-     */
-    private function getModelCasts(WalletTransaction $transaction): array
-    {
-        $reflection = new \ReflectionClass($transaction);
-        $method = $reflection->getMethod('casts');
-        $method->setAccessible(true);
-
-        return $method->invoke($transaction);
-    }
-
     public function test_casts_include_amount_as_integer(): void
     {
         $transaction = new WalletTransaction;
-        $casts = $this->getModelCasts($transaction);
+        $casts = $transaction->getCasts();
 
         $this->assertArrayHasKey('amount', $casts);
         $this->assertSame('integer', $casts['amount']);
@@ -116,7 +104,7 @@ class WalletTransactionModelTest extends TestCase
     public function test_casts_include_balance_before_as_integer(): void
     {
         $transaction = new WalletTransaction;
-        $casts = $this->getModelCasts($transaction);
+        $casts = $transaction->getCasts();
 
         $this->assertArrayHasKey('balance_before', $casts);
         $this->assertSame('integer', $casts['balance_before']);
@@ -125,7 +113,7 @@ class WalletTransactionModelTest extends TestCase
     public function test_casts_include_balance_after_as_integer(): void
     {
         $transaction = new WalletTransaction;
-        $casts = $this->getModelCasts($transaction);
+        $casts = $transaction->getCasts();
 
         $this->assertArrayHasKey('balance_after', $casts);
         $this->assertSame('integer', $casts['balance_after']);
@@ -134,7 +122,7 @@ class WalletTransactionModelTest extends TestCase
     public function test_casts_include_meta_as_array(): void
     {
         $transaction = new WalletTransaction;
-        $casts = $this->getModelCasts($transaction);
+        $casts = $transaction->getCasts();
 
         $this->assertArrayHasKey('meta', $casts);
         $this->assertSame('array', $casts['meta']);
@@ -143,7 +131,7 @@ class WalletTransactionModelTest extends TestCase
     public function test_casts_include_expires_at_as_datetime(): void
     {
         $transaction = new WalletTransaction;
-        $casts = $this->getModelCasts($transaction);
+        $casts = $transaction->getCasts();
 
         $this->assertArrayHasKey('expires_at', $casts);
         $this->assertSame('datetime', $casts['expires_at']);
