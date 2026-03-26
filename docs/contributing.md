@@ -268,14 +268,14 @@ Include:
 2. Add configuration in `config/wallet.php`
 3. Register in `WalletServiceProvider`
 4. Add tests
-5. Document in `extending/custom-storage-driver.md`
+5. Document in `docs/`
 
 ### Adding Transaction Types
 
 1. Extend `BaseTransaction` or implement `Transaction`
 2. Implement `toArray()` and `fromArray()`
 3. Add tests
-4. Document in `api-reference/transaction.md`
+4. Document in `api-reference/`
 
 ## Documentation
 

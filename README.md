@@ -130,7 +130,7 @@ For complete documentation, see the [docs](docs/index.md) folder:
 - [Exceptions](docs/exceptions.md)
 - [Testing](docs/testing.md)
 - [API Reference](docs/api-reference/wallet-facade.md)
-- [Architecture](docs/system-architecture.md)
+
 
 ## Testing
 
