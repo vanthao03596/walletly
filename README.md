@@ -126,9 +126,11 @@ For complete documentation, see the [docs](docs/index.md) folder:
 - [Basic Usage](docs/usage/basic-usage.md)
 - [Multiple Wallets](docs/usage/multiple-wallets.md)
 - [Transactions](docs/usage/transactions.md)
-- [API Reference](docs/api-reference/wallet-facade.md)
+- [Events](docs/events.md)
+- [Exceptions](docs/exceptions.md)
 - [Testing](docs/testing.md)
-- [Architecture](docs/architecture/overview.md)
+- [API Reference](docs/api-reference/wallet-facade.md)
+- [Architecture](docs/system-architecture.md)
 
 ## Testing
 
