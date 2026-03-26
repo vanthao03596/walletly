@@ -37,6 +37,10 @@ class Wallet extends Model
     /**
      * The attributes that are mass assignable.
      *
+     * NOTE: balance and held_amount are included for creation convenience.
+     * Always use deposit/withdraw/hold/transfer operations to modify these
+     * values after creation to maintain audit trail integrity.
+     *
      * @var array<int, string>
      */
     protected $fillable = [
@@ -48,6 +52,16 @@ class Wallet extends Model
         'balance',
         'held_amount',
         'meta',
+    ];
+
+    /**
+     * Default attribute values.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'balance' => 0,
+        'held_amount' => 0,
     ];
 
     /**

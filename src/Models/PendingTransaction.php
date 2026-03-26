@@ -11,6 +11,7 @@ use Wallet\Events\HoldConfirmed;
 use Wallet\Exceptions\HoldAlreadyProcessedException;
 use Wallet\Exceptions\HoldException;
 use Wallet\Exceptions\HoldExpiredException;
+use Wallet\Exceptions\InsufficientBalanceException;
 use Wallet\Support\DeadlockRetryHandler;
 
 /**
@@ -73,6 +74,17 @@ class PendingTransaction extends WalletTransaction
                     );
                 }
 
+                // Validate balance covers the hold (defense-in-depth: protects against
+                // state where ignoreHolds withdrawal reduced balance below held_amount)
+                if ($wallet->balance < $currentHold->amount) {
+                    throw new InsufficientBalanceException(
+                        "Wallet balance ({$wallet->balance}) is less than hold amount ({$currentHold->amount})",
+                        $wallet->id,
+                        $currentHold->amount,
+                        $wallet->balance
+                    );
+                }
+
                 // Release held amount
                 $wallet->decrement('held_amount', $currentHold->amount);
 
@@ -100,10 +112,13 @@ class PendingTransaction extends WalletTransaction
                     'performed_by' => $options['performed_by'] ?? $currentHold->performed_by,
                 ]);
 
-                // Fire event
-                if (config('wallet.events.hold_confirmed', true)) {
-                    event(new HoldConfirmed($wallet, $this, $confirmTx));
-                }
+                // Fire event after transaction commits (prevents duplicate events on deadlock retry)
+                $hold = $this;
+                DB::afterCommit(function () use ($wallet, $hold, $confirmTx) {
+                    if (config('wallet.events.hold_confirmed', true)) {
+                        event(new HoldConfirmed($wallet, $hold, $confirmTx));
+                    }
+                });
 
                 return $confirmTx;
             });
@@ -169,10 +184,13 @@ class PendingTransaction extends WalletTransaction
                     'performed_by' => $options['performed_by'] ?? $currentHold->performed_by,
                 ]);
 
-                // Fire event
-                if (config('wallet.events.hold_cancelled', true)) {
-                    event(new HoldCancelled($wallet, $this, $cancelTx));
-                }
+                // Fire event after transaction commits (prevents duplicate events on deadlock retry)
+                $hold = $this;
+                DB::afterCommit(function () use ($wallet, $hold, $cancelTx) {
+                    if (config('wallet.events.hold_cancelled', true)) {
+                        event(new HoldCancelled($wallet, $hold, $cancelTx));
+                    }
+                });
 
                 return $cancelTx;
             });

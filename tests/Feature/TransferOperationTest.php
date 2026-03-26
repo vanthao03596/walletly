@@ -51,7 +51,8 @@ class TransferOperationTest extends TestCase
 
         $senderWallet->transfer(3000)->to($receiverWallet)->execute();
 
-        $this->assertEquals(1, $senderWallet->transactions()->count());
+        // +1 for initial deposit from createWallet with non-zero balance
+        $this->assertEquals(2, $senderWallet->transactions()->count());
         $this->assertEquals(1, $receiverWallet->transactions()->count());
     }
 

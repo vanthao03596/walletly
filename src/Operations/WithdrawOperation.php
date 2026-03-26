@@ -111,8 +111,8 @@ class WithdrawOperation
                 // Refresh the original wallet instance
                 $this->wallet->refresh();
 
-                // Fire events
-                $this->dispatchEvents($wallet, $transaction);
+                // Fire events after transaction commits (prevents duplicate events on deadlock retry)
+                DB::afterCommit(fn () => $this->dispatchEvents($wallet, $transaction));
 
                 return $transaction;
             });

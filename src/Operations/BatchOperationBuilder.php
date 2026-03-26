@@ -257,6 +257,14 @@ class BatchOperationBuilder
     protected function executeDeposit(Wallet $wallet, BatchOperation $op): WalletTransaction
     {
         $balanceBefore = $wallet->balance;
+
+        if ($op->amount > PHP_INT_MAX - $balanceBefore) {
+            throw new InvalidAmountException(
+                'Deposit would cause balance overflow',
+                $op->amount
+            );
+        }
+
         $wallet->increment('balance', $op->amount);
 
         return WalletTransaction::create([
@@ -324,6 +332,14 @@ class BatchOperationBuilder
             'meta' => $op->meta,
             'performed_by' => $op->performedBy,
         ]);
+
+        // Check for overflow on target balance
+        if ($op->amount > PHP_INT_MAX - $targetBalanceBefore) {
+            throw new InvalidAmountException(
+                'Transfer would cause target wallet balance overflow',
+                $op->amount
+            );
+        }
 
         // Credit to target
         $target->increment('balance', $op->amount);

@@ -284,8 +284,8 @@ class ConcurrencyTest extends TestCase
         // Balance should be unchanged
         $this->assertEquals(10000, $wallet->fresh()->getBalance());
 
-        // Should have 50 transactions (25 deposits + 25 withdraws)
-        $this->assertEquals(50, $wallet->transactions()->count());
+        // Should have 51 transactions (1 initial deposit + 25 deposits + 25 withdraws)
+        $this->assertEquals(51, $wallet->transactions()->count());
     }
 
     public function test_hold_confirm_cycle_repeated(): void

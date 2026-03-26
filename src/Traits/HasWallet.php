@@ -65,15 +65,21 @@ trait HasWallet
             [
                 'currency' => $options['currency'] ?? config('wallet.default.currency', 'USD'),
                 'decimal_places' => $options['decimal_places'] ?? config('wallet.default.decimal_places', 2),
-                'balance' => $options['balance'] ?? 0,
-                'held_amount' => 0,
                 'meta' => $options['meta'] ?? null,
             ]
         );
 
-        // Fire event only if wallet was just created
         if ($wallet->wasRecentlyCreated) {
             event(new WalletCreated($wallet, $options['performed_by'] ?? null));
+
+            // Create auditable initial deposit if non-zero balance requested
+            $initialBalance = $options['balance'] ?? 0;
+            if ($initialBalance > 0) {
+                $wallet->deposit($initialBalance)
+                    ->withDescription('Initial balance')
+                    ->execute();
+                $wallet->refresh();
+            }
         }
 
         return $wallet;
@@ -91,13 +97,20 @@ trait HasWallet
             'name' => $name,
             'currency' => $options['currency'] ?? config('wallet.default.currency', 'USD'),
             'decimal_places' => $options['decimal_places'] ?? config('wallet.default.decimal_places', 2),
-            'balance' => $options['balance'] ?? 0,
-            'held_amount' => 0,
             'meta' => $options['meta'] ?? null,
         ]);
 
         // Fire event
         event(new WalletCreated($wallet, $options['performed_by'] ?? null));
+
+        // Create auditable initial deposit if non-zero balance requested
+        $initialBalance = $options['balance'] ?? 0;
+        if ($initialBalance > 0) {
+            $wallet->deposit($initialBalance)
+                ->withDescription('Initial balance')
+                ->execute();
+            $wallet->refresh();
+        }
 
         return $wallet;
     }

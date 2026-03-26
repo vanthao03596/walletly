@@ -60,16 +60,25 @@ final class WalletManager
      */
     public function createWallet(Model $holder, string $name = 'default', array $options = []): WalletModel
     {
-        return WalletModel::create([
+        $wallet = WalletModel::create([
             'holder_type' => $holder->getMorphClass(),
             'holder_id' => $holder->getKey(),
             'name' => $name,
             'currency' => $options['currency'] ?? $this->config['default']['currency'] ?? 'USD',
             'decimal_places' => $options['decimal_places'] ?? $this->config['default']['decimal_places'] ?? 2,
-            'balance' => $options['balance'] ?? 0,
-            'held_amount' => 0,
             'meta' => $options['meta'] ?? null,
         ]);
+
+        // Create auditable initial deposit if non-zero balance requested
+        $initialBalance = $options['balance'] ?? 0;
+        if ($initialBalance > 0) {
+            $wallet->deposit($initialBalance)
+                ->withDescription('Initial balance')
+                ->execute();
+            $wallet->refresh();
+        }
+
+        return $wallet;
     }
 
     /**

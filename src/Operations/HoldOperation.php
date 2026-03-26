@@ -163,10 +163,12 @@ class HoldOperation
                 // Refresh the original wallet instance
                 $this->wallet->refresh();
 
-                // Fire event
-                if (config('wallet.events.hold_created', true)) {
-                    event(new HoldCreated($wallet, $transaction, $this->performedBy));
-                }
+                // Fire event after transaction commits (prevents duplicate events on deadlock retry)
+                DB::afterCommit(function () use ($wallet, $transaction) {
+                    if (config('wallet.events.hold_created', true)) {
+                        event(new HoldCreated($wallet, $transaction, $this->performedBy));
+                    }
+                });
 
                 return $transaction;
             });

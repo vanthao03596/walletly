@@ -149,11 +149,6 @@ class TransferOperation
                     );
                 }
 
-                // Fire initiated event
-                if (config('wallet.events.transferred', true)) {
-                    event(new TransferInitiated($source, $target, $this->amount, $this->fee));
-                }
-
                 // Execute transfer
                 $sourceBalanceBefore = $source->balance;
                 $targetBalanceBefore = $target->balance;
@@ -175,6 +170,14 @@ class TransferOperation
                     'meta' => $this->meta,
                     'performed_by' => $this->performedBy,
                 ]);
+
+                // Check for overflow on target balance
+                if ($this->amount > PHP_INT_MAX - $targetBalanceBefore) {
+                    throw new InvalidAmountException(
+                        'Transfer would cause target wallet balance overflow',
+                        $this->amount
+                    );
+                }
 
                 // Credit to target
                 $target->increment('balance', $this->amount);
@@ -202,6 +205,15 @@ class TransferOperation
                 $feeTransaction = null;
                 if ($this->fee > 0 && $feeCollector) {
                     $feeBalanceBefore = $feeCollector->balance;
+
+                    // Check for overflow on fee wallet balance
+                    if ($this->fee > PHP_INT_MAX - $feeBalanceBefore) {
+                        throw new InvalidAmountException(
+                            'Fee would cause fee wallet balance overflow',
+                            $this->fee
+                        );
+                    }
+
                     $feeCollector->increment('balance', $this->fee);
 
                     $feeTransaction = WalletTransaction::create([
@@ -222,17 +234,20 @@ class TransferOperation
                 $this->sourceWallet->refresh();
                 $this->targetWallet->refresh();
 
-                // Fire completed event
-                if (config('wallet.events.transferred', true)) {
-                    event(new TransferCompleted(
-                        $source,
-                        $target,
-                        $this->amount,
-                        $outTransaction,
-                        $inTransaction,
-                        $feeTransaction
-                    ));
-                }
+                // Fire events after transaction commits (prevents duplicate events on deadlock retry)
+                DB::afterCommit(function () use ($source, $target, $outTransaction, $inTransaction, $feeTransaction) {
+                    if (config('wallet.events.transferred', true)) {
+                        event(new TransferInitiated($source, $target, $this->amount, $this->fee));
+                        event(new TransferCompleted(
+                            $source,
+                            $target,
+                            $this->amount,
+                            $outTransaction,
+                            $inTransaction,
+                            $feeTransaction
+                        ));
+                    }
+                });
 
                 return new TransferResult($outTransaction, $inTransaction, $feeTransaction);
             });

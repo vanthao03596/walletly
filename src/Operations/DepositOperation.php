@@ -93,8 +93,8 @@ class DepositOperation
                 // Refresh the original wallet instance
                 $this->wallet->refresh();
 
-                // Fire events after commit
-                $this->dispatchEvents($wallet, $transaction);
+                // Fire events after transaction commits (prevents duplicate events on deadlock retry)
+                DB::afterCommit(fn () => $this->dispatchEvents($wallet, $transaction));
 
                 return $transaction;
             });
