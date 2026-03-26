@@ -7,144 +7,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-01-17
+## [1.0.0] - 2026-03-26
 
 ### Added
 
-- **Feature**: Transaction validation system - transactions can validate themselves against wallet state
-  - `Transaction::isValid(?WalletInstance $wallet)` method to check if transaction is still valid
-  - `Transaction::getValidationError()` method to get validation error message (for logging/debugging)
-  - Withdrawal validates sufficient balance
-  - Invalid transactions are automatically rejected
-  - New `WalletTransactionInvalidated` event dispatched when a transaction is rejected
-  - New config option `wallet.transactions.auto_reject_invalid` (default: `true`)
-
-### Changed
-
-- `Transaction` interface now requires `isValid()` and `getValidationError()` methods
-- Custom transactions extending `BaseTransaction` will work without changes
-- Custom transactions implementing `Transaction` directly must add these two methods
-
-## [1.1.2] - 2026-01-17
-
-### Fixed
-
-- **PHPStan**: Resolve PHPStan errors and simplify publish tags
-
-## [1.1.1] - 2026-01-16
-
-### Changed
-
-- **Refactor**: Simplify `StorageDriver` binding to use config-based resolution with container
-- **Refactor**: Remove unnecessary null check in `WalletManager` auto-associate logic
-- **Refactor**: Simplify `toJson()` method in `TransactionCollection`
-- **Refactor**: Use `in_array()` for transaction filtering in `WalletInstance`
-
-### Fixed
-
-- **Deps**: Update PHPUnit version constraint to `^10.1|^11.0` for `<source>` element support
-- **Deps**: Update Laravel Pint version constraint to `^1.18` to support PHP 8.1
-
-### Added
-
-- **Tooling**: Add Laravel Pint for code formatting
-
-## [1.1.0] - 2026-01-16
-
-### Changed
-
-- **Breaking**: Driver configuration now requires `class` key in `config/wallet.php`
-- **Architecture**: Driver resolution now uses Laravel container (`app()`) instead of hardcoded match statement
-- **Refactor**: `handleLogin()` now uses `resolveDriver()` instead of direct instantiation
-
-### Added
-
-- **Feature**: Custom storage drivers can now be registered via config without extending the package
-
-### Upgrade Notes
-
-If you have published the wallet config, add the `class` key to each driver:
-
-```php
-'drivers' => [
-    'database' => [
-        'class' => \Wallet\Drivers\DatabaseDriver::class,
-        'table' => 'wallets',
-    ],
-    // ... other drivers
-],
-```
-
-## [1.0.1] - 2026-01-15
-
-### Changed
-
-- **Performance**: Add batch transaction loading to eliminate N+1 queries
-- **Refactor**: Use `findMany()` instead of `whereIn('id')` for flexible primary key support
-
-## [1.0.0] - 2026-01-15
-
-### Added
-
-- Initial stable release
 - **Wallet Management**
-  - Create, update, delete wallets
   - Multiple wallet types per user (main, bonus, credit)
-  - Multi-currency support
-  - Balance calculations
+  - Multi-currency support with configurable decimal places
+  - Auto-create default wallet on first access
+  - Polymorphic holder support via `HasWallet` trait
+  - Aggregate balance queries across wallets
 
-- **Transactions**
-  - Deposit funds
-  - Withdraw funds
-  - Transfer between wallets
-  - Transaction history with metadata
-  - Transaction status (pending, completed, failed)
+- **Operations** (fluent builder API)
+  - Deposit with metadata, references, and description
+  - Withdraw with insufficient balance protection and `ignoreHolds()` option
+  - Transfer between wallets with fee support and currency/decimal validation
+  - Hold (pending transactions) with expiry (datetime, hours, minutes)
+  - Batch operations for atomic multi-operation execution
 
-- **Storage Drivers**
-  - Database driver (default)
-  - Custom driver support
+- **Transaction Ledger**
+  - Immutable transaction records with balance snapshots (before/after)
+  - Transaction types: deposit, withdraw, transfer_in, transfer_out, hold, confirm, cancel
+  - Transaction statuses: pending, completed, cancelled
+  - Polymorphic reference linking and string references
+  - Metadata and description support
+  - Performed-by tracking
 
-- **User Association**
-  - HasWallet trait for models
-  - Automatic wallet creation
-  - Multiple wallets per user
+- **Holds System**
+  - Create holds to reserve funds
+  - Confirm holds to deduct balance
+  - Cancel holds to release funds
+  - Configurable expiry with automatic cleanup command
+  - `PendingTransaction` model with status checks and remaining time
 
-- **Events**
-  - Transaction events (before/after deposit, withdraw, transfer)
-  - Wallet events (created, updated, deleted)
-  - Configurable event dispatching
+- **Events** (10 events, individually toggleable via config)
+  - WalletCreated, Deposited, Withdrawn, BalanceChanged
+  - TransferInitiated, TransferCompleted
+  - HoldCreated, HoldConfirmed, HoldCancelled, HoldExpired
+
+- **Exception Handling** (13 exception classes)
+  - InvalidAmountException, InsufficientBalanceException
+  - CurrencyMismatchException, DecimalMismatchException, SameWalletException
+  - TransferException, HoldException, HoldAlreadyProcessedException, HoldExpiredException
+  - WalletNotFoundException, HoldNotFoundException, BatchOperationException
+
+- **Concurrency Safety**
+  - SELECT FOR UPDATE locking on wallet operations
+  - Ordered locking in transfers to prevent deadlocks
+  - DeadlockRetryHandler with configurable exponential backoff
 
 - **Testing Utilities**
-  - Fake mode for testing
-  - WalletAssertions trait
-  - WalletFactory for test data
-  - Preset configurations
+  - `Wallet::fake()` for in-memory test mode
+  - FakeWallet, FakeWalletManager, FakeHold, RecordedOperation
+  - 14 assertion methods (assertDeposited, assertWithdrawn, assertTransferred, etc.)
+  - WalletAssertions trait for test classes
+
+- **Console Command**
+  - `wallet:cleanup-holds` with --dry-run and --limit options
+
+- **Documentation**
+  - Installation, configuration, and usage guides
+  - Events, exceptions, and testing documentation
+  - Full API reference
 
 - **Developer Experience**
   - Facade support (`Wallet::`)
-  - Helper functions (`wallet()`, `cents_to_dollars()`, etc.)
-  - Comprehensive exception handling
+  - Helper functions (`wallet()`)
+  - Laravel 10, 11, and 12 support
+  - PHP 8.1+ support
 
 ### Security
 
-- All amounts stored in cents to prevent floating-point issues
-- Transaction audit trail
-- Balance validation on withdrawals
-
-## [0.x.x] - Development
-
-### Added
-
-- Initial development and architecture design
-- Core wallet functionality
-- Storage driver abstraction
-- Transaction system foundation
+- All amounts stored in cents (minor units) to prevent floating-point issues
+- Complete transaction audit trail with balance snapshots
+- Balance validation on withdrawals with hold awareness
+- Database-level locking for atomic operations
 
 ---
-
-## Upgrade Guide
-
-See [docs/upgrade-guide.md](docs/upgrade-guide.md) for detailed upgrade instructions.
 
 ## Links
 
